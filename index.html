@@ -36,10 +36,11 @@ body.night{filter:brightness(.4)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 .wrap{height:100%;display:grid;grid-template-columns:1.1fr 1fr;grid-template-rows:1fr 1fr;gap:14px}
-.clock{grid-row:1 / 3}
+.col{grid-row:1 / 3;display:flex;flex-direction:column;gap:14px;min-height:0}
+.col .clock{flex:1}
 @media (orientation:portrait){
-  .wrap{grid-template-columns:1fr;grid-template-rows:1.1fr 1fr 1fr}
-  .clock{grid-row:auto}
+  .wrap{grid-template-columns:1fr;grid-template-rows:1.45fr 1fr 1fr}
+  .col{grid-row:auto}
 }
 .card{background:var(--panel);border:1px solid var(--frame);border-radius:22px;padding:12px 18px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .label{font-size:13px;color:var(--sub);letter-spacing:.02em}
@@ -47,12 +48,22 @@ body.night{filter:brightness(.4)}
 
 /* ===== 時計 ===== */
 .clock{justify-content:center;align-items:center;text-align:center;gap:4px}
-#time{font-weight:200;line-height:1;font-size:min(14vw,32vh);letter-spacing:-.02em}
+#time{font-weight:200;line-height:1;font-size:min(14vw,28vh);letter-spacing:-.02em}
 @media (orientation:portrait){#time{font-size:min(25vw,15vh)}}
 #sec{font-size:.28em;color:var(--sub);font-weight:300;margin-left:.08em}
 #date{font-size:min(4.2vw,7vh);color:var(--ink);font-weight:500;margin-top:6px}
 @media (orientation:portrait){#date{font-size:min(7vw,3.6vh)}}
 #status{margin-top:10px}
+
+/* ===== 月齢 ===== */
+.moon{flex-direction:row;align-items:center;justify-content:center;gap:18px;text-align:left;flex:none}
+#moonPic{width:min(14vh,72px);height:min(14vh,72px);flex:none}
+@media (orientation:portrait){#moonPic{width:min(8vh,76px);height:min(8vh,76px)}}
+#moonPic svg{width:100%;height:100%;display:block}
+#moonAge{font-size:min(3.6vw,6.5vh);font-weight:600;line-height:1.1}
+#moonAge small{font-size:.55em;color:var(--sub);font-weight:400;margin-right:.3em}
+#moonName{font-size:min(2.2vw,3.6vh);color:var(--sub);margin-top:2px}
+@media (orientation:portrait){#moonAge{font-size:min(7vw,3.4vh)}#moonName{font-size:min(4vw,2vh)}}
 
 /* ===== 天気 ===== */
 .wx-top{display:flex;align-items:center;gap:14px;flex:1;min-height:0}
@@ -82,12 +93,23 @@ body.night{filter:brightness(.4)}
 <body>
 <main class="wrap">
 
+  <div class="col">
   <!-- 時計 -->
   <section class="card clock">
     <div id="time" class="num">--:--</div>
     <div id="date">&nbsp;</div>
     <div id="status" class="label">天気を読み込み中…</div>
   </section>
+
+  <!-- 月齢 -->
+  <section class="card moon">
+    <div id="moonPic"></div>
+    <div>
+      <div id="moonAge" class="num">&nbsp;</div>
+      <div id="moonName">&nbsp;</div>
+    </div>
+  </section>
+  </div>
 
   <!-- 天気 -->
   <section class="card">
@@ -150,6 +172,63 @@ function tick() {
   }
   // 毎日3時に再読み込みして、長時間表示でも動作を軽く保つ
   if (d.getHours() === 3 && d.getMinutes() === 0 && d.getSeconds() === 0) location.reload();
+}
+
+// ----- 月齢（ネット不要・計算で求めます） -----
+const SYNODIC = 29.530588861, RAD = Math.PI / 180;
+// 新月の時刻（天文計算の標準的な式・誤差は数分程度）
+function newMoonJD(k) {
+  const T = k / 1236.85, s = x => Math.sin(x * RAD);
+  const jde = 2451550.09766 + SYNODIC * k + 0.00015437 * T * T - 0.00000015 * T ** 3;
+  const E = 1 - 0.002516 * T - 0.0000074 * T * T;
+  const M = 2.5534 + 29.1053567 * k - 0.0000014 * T * T;
+  const Mp = 201.5643 + 385.81693528 * k + 0.0107582 * T * T + 0.00001238 * T ** 3;
+  const F = 160.7108 + 390.67050284 * k - 0.0016118 * T * T - 0.00000227 * T ** 3;
+  const O = 124.7746 - 1.56375588 * k + 0.0020672 * T * T;
+  return jde - 0.4072 * s(Mp) + 0.17241 * E * s(M) + 0.01608 * s(2 * Mp) + 0.01039 * s(2 * F)
+    + 0.00739 * E * s(Mp - M) - 0.00514 * E * s(Mp + M) + 0.00208 * E * E * s(2 * M)
+    - 0.00111 * s(Mp - 2 * F) - 0.00057 * s(Mp + 2 * F) + 0.00056 * E * s(2 * Mp + M)
+    - 0.00042 * s(3 * Mp) + 0.00042 * E * s(M + 2 * F) + 0.00038 * E * s(M - 2 * F)
+    - 0.00024 * E * s(2 * Mp - M) - 0.00017 * s(O)
+    - 0.0008; // 地球の自転のずれ（約70秒）の補正
+}
+function moonAge(date) {
+  const jd = date.getTime() / 86400000 + 2440587.5;
+  let k = Math.floor((jd - 2451550.09766) / SYNODIC);
+  if (newMoonJD(k) > jd) k--;
+  if (newMoonJD(k + 1) <= jd) k++;
+  return jd - newMoonJD(k);
+}
+function moonName(a) {
+  if (a < 1.5)  return '新月';
+  if (a < 5.5)  return '三日月';
+  if (a < 9.5)  return '上弦の月';
+  if (a < 13.5) return '十三夜';
+  if (a < 16.5) return '満月';
+  if (a < 20.5) return '寝待月';
+  if (a < 24.5) return '下弦の月';
+  if (a < 28)   return '有明月';
+  return '新月';
+}
+// 月の満ち欠けの図（右から満ちて左から欠ける、日本から見た形）
+function moonSvg(a) {
+  const r = 40, th = 2 * Math.PI * a / SYNODIC, rx = Math.abs(r * Math.cos(th)).toFixed(2);
+  const waxing = th < Math.PI;
+  const edge = `M50 10 A${r} ${r} 0 0 ${waxing ? 1 : 0} 50 90`;
+  const bulgeRight = waxing ? th < Math.PI / 2 : th < 1.5 * Math.PI;
+  const term = `A${rx} ${r} 0 0 ${bulgeRight ? 0 : 1} 50 10`;
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">
+    <circle cx="50" cy="50" r="${r}" fill="#262d3a"/>
+    <path d="${edge} ${term} Z" fill="#f3e9c6"/>
+    <circle cx="50" cy="50" r="${r}" fill="none" stroke="#3e4656" stroke-width="1"/></svg>`;
+}
+function updateMoon() {
+  const a = moonAge(new Date());
+  const toFull = (SYNODIC / 2 - a + SYNODIC) % SYNODIC, toNew = SYNODIC - a;
+  $('moonPic').innerHTML = moonSvg(a);
+  $('moonAge').innerHTML = `<small>月齢</small>${a.toFixed(1)}`;
+  $('moonName').textContent = `${moonName(a)} ・ ` +
+    (a < SYNODIC / 2 ? `満月まであと${toFull.toFixed(0)}日` : `新月まであと${toNew.toFixed(0)}日`);
 }
 
 // ----- 天気コード → 日本語と絵 -----
@@ -277,6 +356,8 @@ document.addEventListener('click', keepAwake);
 // ----- 開始 -----
 tick();
 setInterval(tick, 1000);
+updateMoon();
+setInterval(updateMoon, 60 * 1000);
 loadWeather();
 setInterval(loadWeather, CONFIG.refreshMinutes * 60 * 1000);
 keepAwake();
