@@ -60,10 +60,11 @@ body.night{filter:brightness(.4)}
 #moonPic{width:min(14vh,72px);height:min(14vh,72px);flex:none}
 @media (orientation:portrait){#moonPic{width:min(8vh,76px);height:min(8vh,76px)}}
 #moonPic svg{width:100%;height:100%;display:block}
-#moonAge{font-size:min(3.6vw,6.5vh);font-weight:600;line-height:1.1}
+#moonAge{font-size:min(3.4vw,5.6vh);font-weight:600;line-height:1.1}
 #moonAge small{font-size:.55em;color:var(--sub);font-weight:400;margin-right:.3em}
-#moonName{font-size:min(2.2vw,3.6vh);color:var(--sub);margin-top:2px}
-@media (orientation:portrait){#moonAge{font-size:min(7vw,3.4vh)}#moonName{font-size:min(4vw,2vh)}}
+#moonName,#fullName{font-size:min(2.2vw,3.4vh);color:var(--sub);margin-top:2px}
+#fullName b{color:#f3e9c6;font-weight:600}
+@media (orientation:portrait){#moonAge{font-size:min(7vw,3.4vh)}#moonName,#fullName{font-size:min(4vw,2vh)}}
 
 /* ===== 天気 ===== */
 .wx-top{display:flex;align-items:center;gap:14px;flex:1;min-height:0}
@@ -107,6 +108,7 @@ body.night{filter:brightness(.4)}
     <div>
       <div id="moonAge" class="num">&nbsp;</div>
       <div id="moonName">&nbsp;</div>
+      <div id="fullName">&nbsp;</div>
     </div>
   </section>
   </div>
@@ -176,8 +178,10 @@ function tick() {
 
 // ----- 月齢（ネット不要・計算で求めます） -----
 const SYNODIC = 29.530588861, RAD = Math.PI / 180;
-// 新月の時刻（天文計算の標準的な式・誤差は数分程度）
-function newMoonJD(k) {
+// 新月・満月の時刻（天文計算の標準的な式・誤差は数分程度）
+// k が整数なら新月、k が ○.5 なら満月
+function phaseJD(k) {
+  const full = k % 1 !== 0;
   const T = k / 1236.85, s = x => Math.sin(x * RAD);
   const jde = 2451550.09766 + SYNODIC * k + 0.00015437 * T * T - 0.00000015 * T ** 3;
   const E = 1 - 0.002516 * T - 0.0000074 * T * T;
@@ -185,19 +189,23 @@ function newMoonJD(k) {
   const Mp = 201.5643 + 385.81693528 * k + 0.0107582 * T * T + 0.00001238 * T ** 3;
   const F = 160.7108 + 390.67050284 * k - 0.0016118 * T * T - 0.00000227 * T ** 3;
   const O = 124.7746 - 1.56375588 * k + 0.0020672 * T * T;
-  return jde - 0.4072 * s(Mp) + 0.17241 * E * s(M) + 0.01608 * s(2 * Mp) + 0.01039 * s(2 * F)
-    + 0.00739 * E * s(Mp - M) - 0.00514 * E * s(Mp + M) + 0.00208 * E * E * s(2 * M)
+  const c = full ? [-0.40614, 0.17302, 0.01614, 0.01043, 0.00734, -0.00515, 0.00209]
+                 : [-0.4072, 0.17241, 0.01608, 0.01039, 0.00739, -0.00514, 0.00208];
+  return jde + c[0] * s(Mp) + c[1] * E * s(M) + c[2] * s(2 * Mp) + c[3] * s(2 * F)
+    + c[4] * E * s(Mp - M) + c[5] * E * s(Mp + M) + c[6] * E * E * s(2 * M)
     - 0.00111 * s(Mp - 2 * F) - 0.00057 * s(Mp + 2 * F) + 0.00056 * E * s(2 * Mp + M)
     - 0.00042 * s(3 * Mp) + 0.00042 * E * s(M + 2 * F) + 0.00038 * E * s(M - 2 * F)
     - 0.00024 * E * s(2 * Mp - M) - 0.00017 * s(O)
     - 0.0008; // 地球の自転のずれ（約70秒）の補正
 }
-function moonAge(date) {
-  const jd = date.getTime() / 86400000 + 2440587.5;
+const toJD = date => date.getTime() / 86400000 + 2440587.5;
+const fromJD = jd => new Date((jd - 2440587.5) * 86400000);
+// 直前の新月の番号（k）
+function lunation(jd) {
   let k = Math.floor((jd - 2451550.09766) / SYNODIC);
-  if (newMoonJD(k) > jd) k--;
-  if (newMoonJD(k + 1) <= jd) k++;
-  return jd - newMoonJD(k);
+  if (phaseJD(k) > jd) k--;
+  if (phaseJD(k + 1) <= jd) k++;
+  return k;
 }
 function moonName(a) {
   if (a < 1.5)  return '新月';
@@ -210,6 +218,24 @@ function moonName(a) {
   if (a < 28)   return '有明月';
   return '新月';
 }
+
+// ----- 満月の名前（英語圏の呼び名・The Old Farmer's Almanac の方式） -----
+const FULL_NAMES = ['Wolf Moon', 'Snow Moon', 'Worm Moon', 'Pink Moon', 'Flower Moon', 'Strawberry Moon',
+                    'Buck Moon', 'Sturgeon Moon', 'Corn Moon', "Hunter's Moon", 'Beaver Moon', 'Cold Moon'];
+function fullMoonName(k) {              // k は ○.5（満月）
+  const d = fromJD(phaseJD(k)), y = d.getFullYear(), m = d.getMonth();
+  // 同じ月の2回目の満月は Blue Moon
+  if (fromJD(phaseJD(k - 1)).getMonth() === m) return 'Blue Moon';
+  // 秋分（9月23日ごろ）に一番近い満月が Harvest Moon、その次が Hunter's Moon
+  const eq = toJD(new Date(y, 8, 23));
+  let h = Math.round((eq - 2451550.09766) / SYNODIC - 0.5) + 0.5;
+  for (const c of [h - 1, h + 1]) if (Math.abs(phaseJD(c) - eq) < Math.abs(phaseJD(h) - eq)) h = c;
+  if (k === h) return 'Harvest Moon';
+  if (k === h + 1) return "Hunter's Moon";
+  if (m === 10 && fromJD(phaseJD(h + 1)).getMonth() === 10) return 'Beaver Moon';
+  return FULL_NAMES[m];
+}
+
 // 月の満ち欠けの図（右から満ちて左から欠ける、日本から見た形）
 function moonSvg(a) {
   const r = 40, th = 2 * Math.PI * a / SYNODIC, rx = Math.abs(r * Math.cos(th)).toFixed(2);
@@ -223,12 +249,20 @@ function moonSvg(a) {
     <circle cx="50" cy="50" r="${r}" fill="none" stroke="#3e4656" stroke-width="1"/></svg>`;
 }
 function updateMoon() {
-  const a = moonAge(new Date());
-  const toFull = (SYNODIC / 2 - a + SYNODIC) % SYNODIC, toNew = SYNODIC - a;
+  const jd = toJD(new Date()), k = lunation(jd), a = jd - phaseJD(k);
+  // 今回（前後1.5日以内）または次の満月
+  let fk = k + 0.5;
+  if (phaseJD(fk) < jd - 1.5) fk += 1;
+  const fjd = phaseJD(fk), fd = fromJD(fjd);
+  const toFull = Math.round(fjd - jd), toNew = Math.round(phaseJD(k + 1) - jd);
+
   $('moonPic').innerHTML = moonSvg(a);
   $('moonAge').innerHTML = `<small>月齢</small>${a.toFixed(1)}`;
-  $('moonName').textContent = `${moonName(a)} ・ ` +
-    (a < SYNODIC / 2 ? `満月まであと${toFull.toFixed(0)}日` : `新月まであと${toNew.toFixed(0)}日`);
+  $('moonName').textContent = `${moonName(a)} ・ ` + (fjd >= jd - 1.5 && fjd < phaseJD(k + 1)
+    ? (toFull <= 0 ? '今日が満月' : `満月まであと${toFull}日`)
+    : (toNew <= 0 ? '今日が新月' : `新月まであと${toNew}日`));
+  const near = Math.abs(fjd - jd) <= 1.5;
+  $('fullName').innerHTML = `${near ? '今回の満月' : '次の満月'} ${fd.getMonth() + 1}/${fd.getDate()}　<b>${fullMoonName(fk)}</b>`;
 }
 
 // ----- 天気コード → 日本語と絵 -----
