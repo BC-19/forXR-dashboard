@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ダッシュボード">
+<meta name="theme-color" content="#0b0f14">
+<title>加古川ダッシュボード</title>
+<style>
+/* ===== 色の設定（ここを変えると全体の色が変わります） ===== */
+:root{
+  --bg:#0b0f14;      /* 背景 */
+  --panel:#151c26;   /* カードの背景 */
+  --ink:#f2f5f8;     /* 文字 */
+  --sub:#8b98a8;     /* 補足の文字 */
+  --line:#263142;    /* 区切り線 */
+  --uv1:#3fb950;     /* UV 弱い */
+  --uv2:#e3c41a;     /* UV 中程度 */
+  --uv3:#f08a24;     /* UV 強い */
+  --uv4:#e5484d;     /* UV 非常に強い */
+  --uv5:#a855f7;     /* UV 極端に強い */
+}
+*{box-sizing:border-box;margin:0;min-width:0}
+html,body{height:100%;background:var(--bg);color:var(--ink)}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+  padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+  overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+  transition:filter 1.5s;
+}
+body.night{filter:brightness(.4)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.wrap{height:100%;display:grid;grid-template-columns:1.1fr 1fr;grid-template-rows:1fr 1fr;gap:14px}
+.clock{grid-row:1 / 3}
+@media (orientation:portrait){
+  .wrap{grid-template-columns:1fr;grid-template-rows:1.1fr 1fr 1fr}
+  .clock{grid-row:auto}
+}
+.card{background:var(--panel);border-radius:22px;padding:12px 18px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.label{font-size:13px;color:var(--sub);letter-spacing:.02em}
+.num{font-variant-numeric:tabular-nums}
+
+/* ===== 時計 ===== */
+.clock{justify-content:center;align-items:center;text-align:center;gap:4px}
+#time{font-weight:200;line-height:1;font-size:min(14vw,32vh);letter-spacing:-.02em}
+@media (orientation:portrait){#time{font-size:min(25vw,15vh)}}
+#sec{font-size:.28em;color:var(--sub);font-weight:300;margin-left:.08em}
+#date{font-size:min(4.2vw,7vh);color:var(--ink);font-weight:500;margin-top:6px}
+@media (orientation:portrait){#date{font-size:min(7vw,3.6vh)}}
+#status{margin-top:10px}
+
+/* ===== 天気 ===== */
+.wx-top{display:flex;align-items:center;gap:14px;flex:1;min-height:0}
+#wxIcon{width:min(15vh,72px);height:min(15vh,72px);flex:none}
+#wxIcon svg{width:100%;height:100%}
+#temp{font-size:min(7vw,11vh);font-weight:300;line-height:1}
+#temp small{font-size:.45em;color:var(--sub)}
+#wxDesc{font-size:min(3vw,4.4vh);font-weight:600;margin-top:2px}
+.wx-row{display:flex;flex-wrap:wrap;gap:6px 18px;border-top:1px solid var(--line);padding-top:6px;font-size:min(2.4vw,3.6vh)}
+.wx-row b{font-weight:600}
+.hi{color:#ff8a7a}.lo{color:#7ab8ff}
+
+/* ===== UV ===== */
+.uv-top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+#uvNow{font-size:min(6vw,9vh);font-weight:600;line-height:1}
+#uvLevel{font-size:min(2.8vw,3.8vh);font-weight:700;padding:2px 10px;border-radius:999px;color:#0b0f14}
+#uvMax{font-size:min(2.3vw,3.3vh);color:var(--sub)}
+#uvTip{font-size:min(2.2vw,3.2vh);color:var(--sub);margin-top:2px}
+.bars{flex:1;display:flex;align-items:flex-end;gap:4px;margin-top:8px;min-height:30px}
+.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;position:relative}
+.bar i{display:block;width:100%;border-radius:4px 4px 2px 2px;min-height:3px;opacity:.85}
+.bar.now i{opacity:1;outline:2px solid var(--ink);outline-offset:1px}
+.hours{display:flex;gap:4px;margin-top:4px}
+.hours span{flex:1;text-align:center;font-size:11px;color:var(--sub)}
+</style>
+</head>
+<body>
+<main class="wrap">
+
+  <!-- 時計 -->
+  <section class="card clock">
+    <div id="time" class="num">--:--</div>
+    <div id="date">&nbsp;</div>
+    <div id="status" class="label">天気を読み込み中…</div>
+  </section>
+
+  <!-- 天気 -->
+  <section class="card">
+    <div class="label" id="wxTitle">加古川市の天気</div>
+    <div class="wx-top">
+      <div id="wxIcon"></div>
+      <div>
+        <div id="temp" class="num">--<small>℃</small></div>
+        <div id="wxDesc">&nbsp;</div>
+      </div>
+    </div>
+    <div class="wx-row num">
+      <span>最高 <b class="hi" id="tMax">--</b>℃</span>
+      <span>最低 <b class="lo" id="tMin">--</b>℃</span>
+      <span>降水 <b id="pop">--</b>%</span>
+      <span>湿度 <b id="hum">--</b>%</span>
+      <span>風 <b id="wind">--</b>m/s</span>
+    </div>
+  </section>
+
+  <!-- UV予測 -->
+  <section class="card">
+    <div class="label">UV指数（紫外線）・今日の予測</div>
+    <div class="uv-top">
+      <div id="uvNow" class="num">--</div>
+      <div id="uvLevel">&nbsp;</div>
+      <div id="uvMax" class="num"></div>
+    </div>
+    <div id="uvTip">&nbsp;</div>
+    <div class="bars" id="bars"></div>
+    <div class="hours num" id="hours"></div>
+  </section>
+
+</main>
+
+<script>
+{
+// ===== 基本設定（場所や更新間隔はここを変えます） =====
+const CONFIG = {
+  place: '加古川市',
+  lat: 34.7569,
+  lon: 134.8411,
+  refreshMinutes: 15,          // 天気を取り直す間隔（分）
+  uvHours: [6, 18],            // UVグラフに出す時間帯
+  nightDim: { from: 22, to: 6 } // この時間帯は画面を暗くする（不要なら null）
+};
+
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, '0');
+const WEEK = '日月火水木金土';
+
+// ----- 時計 -----
+function tick() {
+  const d = new Date();
+  $('time').innerHTML = `${d.getHours()}:${pad(d.getMinutes())}<span id="sec">${pad(d.getSeconds())}</span>`;
+  $('date').textContent = `${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）`;
+  if (CONFIG.nightDim) {
+    const h = d.getHours(), { from, to } = CONFIG.nightDim;
+    document.body.classList.toggle('night', from > to ? (h >= from || h < to) : (h >= from && h < to));
+  }
+  // 毎日3時に再読み込みして、長時間表示でも動作を軽く保つ
+  if (d.getHours() === 3 && d.getMinutes() === 0 && d.getSeconds() === 0) location.reload();
+}
+
+// ----- 天気コード → 日本語と絵 -----
+function wxInfo(code) {
+  const t = {
+    0:['快晴','sun'],1:['晴れ','sun'],2:['晴れ時々くもり','part'],3:['くもり','cloud'],
+    45:['霧','fog'],48:['霧','fog'],
+    51:['弱い霧雨','rain'],53:['霧雨','rain'],55:['強い霧雨','rain'],56:['着氷性の霧雨','rain'],57:['着氷性の霧雨','rain'],
+    61:['小雨','rain'],63:['雨','rain'],65:['強い雨','rain'],66:['着氷性の雨','rain'],67:['着氷性の雨','rain'],
+    71:['小雪','snow'],73:['雪','snow'],75:['大雪','snow'],77:['霧雪','snow'],
+    80:['にわか雨','rain'],81:['にわか雨','rain'],82:['激しいにわか雨','rain'],
+    85:['にわか雪','snow'],86:['強いにわか雪','snow'],
+    95:['雷雨','thunder'],96:['ひょうを伴う雷雨','thunder'],99:['ひょうを伴う雷雨','thunder']
+  };
+  return t[code] || ['--','cloud'];
+}
+function icon(kind, isDay) {
+  const sun = '<circle cx="32" cy="32" r="12" fill="#ffc83d"/><g stroke="#ffc83d" stroke-width="4" stroke-linecap="round">' +
+    [0,45,90,135,180,225,270,315].map(a => { const r = a*Math.PI/180;
+      return `<line x1="${32+19*Math.cos(r)}" y1="${32+19*Math.sin(r)}" x2="${32+26*Math.cos(r)}" y2="${32+26*Math.sin(r)}"/>`; }).join('') + '</g>';
+  const moon = '<path d="M40 12a20 20 0 1 0 12 30A16 16 0 0 1 40 12z" fill="#e8e3c0"/>';
+  const cloud = (x=0, y=0, c='#cfd8e3') => `<path transform="translate(${x} ${y})" d="M20 48h26a10 10 0 0 0 0-20 14 14 0 0 0-27-3A11 11 0 0 0 20 48z" fill="${c}"/>`;
+  const drops = '<g stroke="#5aa9ff" stroke-width="3.5" stroke-linecap="round"><line x1="24" y1="53" x2="21" y2="60"/><line x1="34" y1="53" x2="31" y2="60"/><line x1="44" y1="53" x2="41" y2="60"/></g>';
+  const flakes = '<g fill="#ffffff"><circle cx="23" cy="56" r="3"/><circle cx="33" cy="59" r="3"/><circle cx="43" cy="56" r="3"/></g>';
+  const bolt = '<path d="M34 46l-8 10h7l-4 8 11-12h-7l4-6z" fill="#ffc83d"/>';
+  const fog = '<g stroke="#cfd8e3" stroke-width="4" stroke-linecap="round"><line x1="12" y1="26" x2="52" y2="26"/><line x1="8" y1="36" x2="48" y2="36"/><line x1="14" y1="46" x2="54" y2="46"/></g>';
+  const body = {
+    sun: isDay ? sun : moon,
+    part: (isDay ? '<g transform="translate(-6 -8) scale(.8)">' + sun + '</g>' : '<g transform="translate(-6 -8) scale(.8)">' + moon + '</g>') + cloud(4, 4),
+    cloud: cloud(0, -4),
+    rain: cloud(0, -8) + drops,
+    snow: cloud(0, -8) + flakes,
+    thunder: cloud(0, -10, '#9aa6b5') + bolt,
+    fog
+  }[kind];
+  return `<svg viewBox="0 0 64 64" aria-hidden="true">${body}</svg>`;
+}
+
+// ----- UVの段階（WHOの区分） -----
+function uvLevel(v) {
+  if (v < 3)  return ['弱い',       'var(--uv1)', '安心して外で過ごせます'];
+  if (v < 6)  return ['中程度',     'var(--uv2)', '日中はできるだけ日陰を利用しましょう'];
+  if (v < 8)  return ['強い',       'var(--uv3)', '日焼け止め・帽子を使いましょう'];
+  if (v < 11) return ['非常に強い', 'var(--uv4)', '日中の外出はできるだけ控えましょう'];
+  return            ['極端に強い', 'var(--uv5)', '日中の外出はできるだけ控えましょう'];
+}
+
+// ----- 天気の取得（Open-Meteo、無料・登録不要） -----
+async function loadWeather() {
+  const url = 'https://api.open-meteo.com/v1/forecast'
+    + `?latitude=${CONFIG.lat}&longitude=${CONFIG.lon}`
+    + '&current=temperature_2m,relative_humidity_2m,weather_code,is_day,wind_speed_10m'
+    + '&hourly=uv_index'
+    + '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max'
+    + '&wind_speed_unit=ms&timezone=Asia%2FTokyo&forecast_days=1';
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) throw new Error(res.status);
+    render(await res.json());
+    const d = new Date();
+    $('status').textContent = `${CONFIG.place} ・ ${d.getHours()}:${pad(d.getMinutes())} 更新`;
+  } catch (e) {
+    $('status').textContent = '天気を取得できません（2分後に再試行）';
+    setTimeout(loadWeather, 2 * 60 * 1000);
+  }
+}
+
+function render(data) {
+  const c = data.current, dl = data.daily;
+  const [desc, kind] = wxInfo(c.weather_code);
+  $('wxTitle').textContent = `${CONFIG.place}の天気`;
+  $('wxIcon').innerHTML = icon(kind, c.is_day === 1);
+  $('temp').innerHTML = `${Math.round(c.temperature_2m)}<small>℃</small>`;
+  $('wxDesc').textContent = desc;
+  $('tMax').textContent = Math.round(dl.temperature_2m_max[0]);
+  $('tMin').textContent = Math.round(dl.temperature_2m_min[0]);
+  $('pop').textContent = dl.precipitation_probability_max[0] ?? '--';
+  $('hum').textContent = Math.round(c.relative_humidity_2m);
+  $('wind').textContent = c.wind_speed_10m.toFixed(1);
+
+  // UV：今の値・今日の最大・時間ごとのグラフ
+  const times = data.hourly.time, uv = data.hourly.uv_index;
+  const nowHour = new Date().getHours();
+  const [h0, h1] = CONFIG.uvHours;
+  const rows = [];
+  times.forEach((t, i) => {
+    const h = Number(t.slice(11, 13));
+    if (h >= h0 && h <= h1) rows.push({ h, v: uv[i] ?? 0 });
+  });
+  const nowRow = times.findIndex(t => Number(t.slice(11, 13)) === nowHour);
+  const uvNow = nowRow >= 0 ? (uv[nowRow] ?? 0) : 0;
+  const max = dl.uv_index_max[0] ?? Math.max(...rows.map(r => r.v));
+  const peak = rows.reduce((a, b) => (b.v > a.v ? b : a), rows[0] || { h: 12, v: 0 });
+
+  const [lvName, lvColor, tip] = uvLevel(uvNow);
+  $('uvNow').textContent = uvNow.toFixed(1);
+  $('uvLevel').textContent = lvName;
+  $('uvLevel').style.background = lvColor;
+  const [maxName] = uvLevel(max);
+  $('uvMax').textContent = `今日の最大 ${max.toFixed(1)}（${maxName}・${peak.h}時ごろ）`;
+  $('uvTip').textContent = (nowHour < h0 || nowHour > h1) ? '夜間・早朝は紫外線はほぼありません' : tip;
+
+  const scale = Math.max(8, Math.ceil(max)); // グラフの上限（冬でも見やすいように最低8）
+  $('bars').innerHTML = rows.map(r =>
+    `<div class="bar${r.h === nowHour ? ' now' : ''}"><i style="height:${Math.max(2, r.v / scale * 100)}%;background:${uvLevel(r.v)[1]}"></i></div>`
+  ).join('');
+  $('hours').innerHTML = rows.map(r => `<span>${r.h % 3 === 0 ? r.h : ''}</span>`).join('');
+}
+
+// ----- 画面を消さない（対応するSafariのみ） -----
+let lock = null;
+async function keepAwake() {
+  try {
+    if ('wakeLock' in navigator && !lock) {
+      lock = await navigator.wakeLock.request('screen');
+      lock.addEventListener('release', () => { lock = null; });
+    }
+  } catch (e) { /* 非対応でも問題なし：自動ロック「なし」で代用 */ }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') { keepAwake(); loadWeather(); }
+});
+document.addEventListener('click', keepAwake);
+
+// ----- 開始 -----
+tick();
+setInterval(tick, 1000);
+loadWeather();
+setInterval(loadWeather, CONFIG.refreshMinutes * 60 * 1000);
+keepAwake();
+}
+</script>
+</body>
+</html>
