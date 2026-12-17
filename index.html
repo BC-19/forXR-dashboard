@@ -17,6 +17,7 @@
   --ink:#f2f5f8;     /* 文字 */
   --sub:#8b98a8;     /* 補足の文字 */
   --line:#263142;    /* 区切り線 */
+  --frame:#3e3a39;   /* 各項目の枠線（K90相当） */
   --uv1:#3fb950;     /* UV 弱い */
   --uv2:#e3c41a;     /* UV 中程度 */
   --uv3:#f08a24;     /* UV 強い */
@@ -40,7 +41,7 @@ body.night{filter:brightness(.4)}
   .wrap{grid-template-columns:1fr;grid-template-rows:1.1fr 1fr 1fr}
   .clock{grid-row:auto}
 }
-.card{background:var(--panel);border-radius:22px;padding:12px 18px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.card{background:var(--panel);border:1px solid var(--frame);border-radius:22px;padding:12px 18px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .label{font-size:13px;color:var(--sub);letter-spacing:.02em}
 .num{font-variant-numeric:tabular-nums}
 
