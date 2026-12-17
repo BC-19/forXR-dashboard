@@ -137,13 +137,13 @@ const CONFIG = {
 
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2, '0');
-const WEEK = '日月火水木金土';
+const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 // ----- 時計 -----
 function tick() {
   const d = new Date();
   $('time').innerHTML = `${d.getHours()}:${pad(d.getMinutes())}<span id="sec">${pad(d.getSeconds())}</span>`;
-  $('date').textContent = `${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）`;
+  $('date').textContent = `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${WEEK[d.getDay()]}`;
   if (CONFIG.nightDim) {
     const h = d.getHours(), { from, to } = CONFIG.nightDim;
     document.body.classList.toggle('night', from > to ? (h >= from || h < to) : (h >= from && h < to));
