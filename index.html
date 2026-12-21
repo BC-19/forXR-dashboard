@@ -72,14 +72,20 @@ body.night{filter:brightness(.4)}
 #fullName b{color:#f3e9c6;font-weight:600}
 @media (orientation:portrait){#moonAge{font-size:min(7vw,3.4vh)}#moonName,#fullName{font-size:min(4vw,2vh)}}
 
-/* ===== 天気 ===== */
-.wx-top{display:flex;align-items:center;gap:14px;flex:1;min-height:0}
-#wxIcon{width:min(15vh,72px);height:min(15vh,72px);flex:none}
-#wxIcon svg{width:100%;height:100%}
-#temp{font-size:min(7vw,11vh);font-weight:300;line-height:1}
+/* ===== 天気 =====
+   カードの大きさに合わせて文字や絵が拡大・縮小するので、小さな画面でも崩れません */
+.wx{container-type:size}
+.wx .label{font-size:13px;font-size:min(9cqh,5.5cqw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wx-top{display:flex;align-items:center;gap:4cqw;flex:1;min-height:0}
+#wxIcon{width:56px;height:56px;width:min(38cqh,22cqw);height:min(38cqh,22cqw);flex:none}
+#wxIcon svg{width:100%;height:100%;display:block}
+.wx-now{min-width:0;flex:1}
+#temp{font-size:40px;font-size:min(30cqh,17cqw);font-weight:300;line-height:1;white-space:nowrap}
 #temp small{font-size:.45em;color:var(--sub)}
-#wxDesc{font-size:min(3vw,4.4vh);font-weight:600;margin-top:2px}
-.wx-row{display:flex;flex-wrap:wrap;gap:6px 18px;border-top:1px solid var(--line);padding-top:6px;font-size:min(2.4vw,3.6vh)}
+#wxDesc{font-size:15px;font-size:min(11cqh,7cqw);font-weight:600;margin-top:1cqh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wx-row{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;column-gap:6cqw;row-gap:1.5cqh;
+  border-top:1px solid var(--line);padding-top:3cqh;font-size:13px;font-size:min(9.5cqh,5.4cqw);line-height:1.2}
+.wx-row span{white-space:nowrap}
 .wx-row b{font-weight:600}
 .hi{color:#ff8a7a}.lo{color:#7ab8ff}
 
@@ -120,11 +126,11 @@ body.night{filter:brightness(.4)}
   </div>
 
   <!-- 天気 -->
-  <section class="card">
+  <section class="card wx">
     <div class="label" id="wxTitle">加古川市の天気</div>
     <div class="wx-top">
       <div id="wxIcon"></div>
-      <div>
+      <div class="wx-now">
         <div id="temp" class="num">--<small>℃</small></div>
         <div id="wxDesc">&nbsp;</div>
       </div>
